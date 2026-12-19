@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Lotto Trivo — Resultados</title>
+<style>
+  :root {
+    --bg: #080c12; --card: #121820; --border: #1e2a3a;
+    --text: #eef3f9; --muted: #8b9bb4; --primary: #3b82f6; --success: #10b981;
+    --accent: #22d3ee;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.45;
+  }
+  .app { max-width: 980px; margin: 0 auto; padding: 16px 14px 40px; }
+  .header { text-align: center; padding: 10px 0 18px; }
+  .logo { font-size: 12px; letter-spacing: 3px; color: var(--muted); font-weight: 600; }
+  h1 {
+    font-size: 28px; font-weight: 800;
+    background: linear-gradient(135deg, #60a5fa, #22d3ee);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .status {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 12px 16px; margin-bottom: 16px; font-size: 13px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .status .dot {
+    width: 9px; height: 9px; border-radius: 50%; background: var(--success);
+    flex-shrink: 0; box-shadow: 0 0 8px var(--success);
+  }
+  .status.error .dot { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+  .horarios-bar {
+    background: linear-gradient(180deg, #0f172a 0%, #121820 100%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 12px 14px 14px;
+    margin-bottom: 18px;
+  }
+  .horarios-bar-header { margin-bottom: 10px; }
+  .horarios-bar-title { font-size: 13px; font-weight: 700; }
+  .horarios-bar-sub { font-size: 11px; color: var(--muted); }
+  .horarios-scroll {
+    display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .horarios-scroll::-webkit-scrollbar { display: none; }
+  .horario-chip {
+    flex-shrink: 0; display: flex; align-items: center; gap: 5px;
+    padding: 7px 12px; border-radius: 20px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s;
+    border: 1.5px solid #334155; background: #1e293b; color: #94a3b8;
+  }
+  .horario-chip:hover { background: #334155; color: #e2e8f0; }
+  .horario-chip.ok {
+    background: linear-gradient(135deg, #059669, #10b981);
+    border-color: transparent; color: #fff;
+  }
+  .horario-chip.atual {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59,130,246,0.25);
+  }
+  .horario-chip.pendente { opacity: 0.55; }
+
+  .resultados-list { display: flex; flex-direction: column; gap: 16px; }
+  .draw-block {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 16px 14px; scroll-margin-top: 80px;
+  }
+  .draw-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px; font-size: 14px; font-weight: 700; color: var(--accent);
+  }
+  .draw-header .hora { font-size: 18px; }
+  .numeros-grid {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+  }
+  @media (max-width: 520px) { .numeros-grid { grid-template-columns: repeat(5, 1fr); gap: 6px; } }
+  .numero-card {
+    background: #1e293b; border: 1px solid #334155; border-radius: 10px;
+    padding: 10px 4px; text-align: center;
+  }
+  .numero-card .pos { font-size: 10px; color: var(--muted); }
+  .numero-card .num { font-size: 18px; font-weight: 800; letter-spacing: 0.5px; }
+  .empty { text-align: center; padding: 40px 16px; color: var(--muted); }
+
+  .btn-refresh {
+    width: 100%; padding: 13px; border-radius: 12px; border: none;
+    background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff;
+    font-size: 14px; font-weight: 700; cursor: pointer; margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="logo">LOTTO TRIVO</div>
+    <h1>Resultados</h1>
+  </div>
+
+  <div class="status" id="status">
+    <div class="dot"></div>
+    <div>Carregando resultados...</div>
+  </div>
+
+  <button class="btn-refresh" onclick="carregarResultados()">🔄 Atualizar agora</button>
+
+  <div class="horarios-bar">
+    <div class="horarios-bar-header">
+      <div class="horarios-bar-title">Resultados de hoje</div>
+      <div class="horarios-bar-sub">Clique em um horário para ir direto</div>
+    </div>
+    <div class="horarios-scroll" id="horarios-scroll"></div>
+  </div>
+
+  <div class="resultados-list" id="resultados">
+    <div class="empty">Carregando...</div>
+  </div>
+</div>
+
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbyQpGrbaq8q8xUB6n2qT6tabyg7cJ6zdw3l1V5yb1ftKWy2Hl8s1YdCsYZ0ARu_kk4KHg/exec';
+const HORARIOS = ['01:30','05:30','07:30','09:30','11:30','13:30','15:30','18:30','20:30','22:30'];
+
+function setStatus(html, isError = false) {
+  const el = document.getElementById('status');
+  el.className = 'status' + (isError ? ' error' : '');
+  el.innerHTML = `<div class="dot"></div><div>${html}</div>`;
+}
+
+function normalizarHora(horaStr) {
+  if (!horaStr) return '';
+  const m = String(horaStr).match(/(\d{1,2})[:hH]?(\d{2})/);
+  if (!m) return '';
+  return String(m[1]).padStart(2,'0') + ':' + m[2];
+}
+
+function formatarData(data) {
+  if (!data) return '';
+  try {
+    const d = new Date(data);
+    if (!isNaN(d.getTime())) {
+      return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+    }
+  } catch(e){}
+  return String(data).substring(0, 10);
+}
+
+function getHojeISO() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+async function api(action) {
+  const res = await fetch(API + '?action=' + encodeURIComponent(action), { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const json = await res.json();
+  if (json.sucesso === false) throw new Error(json.erro || 'Erro na API');
+  return json;
+}
+
+function renderHorarios(cacheHoje) {
+  const scroll = document.getElementById('horarios-scroll');
+  const agora = new Date();
+  const hmAgora = String(agora.getHours()).padStart(2,'0') + ':' + String(agora.getMinutes()).padStart(2,'0');
+  scroll.innerHTML = '';
+
+  HORARIOS.forEach(hora => {
+    const chip = document.createElement('div');
+    chip.className = 'horario-chip';
+    const tem = !!cacheHoje[hora];
+    const passou = hmAgora >= hora;
+
+    if (tem) {
+      chip.classList.add('ok');
+      chip.innerHTML = `✓ ${hora}`;
+    } else if (passou) {
+      chip.classList.add('pendente');
+      chip.textContent = hora;
+    } else {
+      chip.textContent = hora;
+      // marca o próximo
+      const idx = HORARIOS.indexOf(hora);
+      const prev = idx > 0 ? HORARIOS[idx-1] : null;
+      if (!prev || cacheHoje[prev] || hmAgora >= prev) chip.classList.add('atual');
+    }
+
+    chip.onclick = () => {
+      const el = document.getElementById('draw-' + hora.replace(':',''));
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    scroll.appendChild(chip);
+  });
+}
+
+async function carregarResultados() {
+  setStatus('Atualizando resultados...');
+  try {
+    const r = await api('resultados');
+    const resultados = r.resultados || [];
+    const hoje = getHojeISO();
+    const cacheHoje = {};
+
+    // Filtra e ordena os de hoje (e os mais recentes)
+    const deHoje = resultados.filter(c => {
+      const dt = c.datetime || '';
+      return dt.startsWith(hoje);
+    });
+
+    // Se não tiver de hoje, mostra os últimos
+    const lista = deHoje.length ? deHoje : resultados.slice(0, 10);
+
+    // Mapa de horários de hoje
+    deHoje.forEach(c => {
+      const h = normalizarHora(c.hora) || (c.datetime || '').substring(11,16);
+      if (h) cacheHoje[h] = true;
+    });
+
+    renderHorarios(cacheHoje);
+
+    const container = document.getElementById('resultados');
+    container.innerHTML = '';
+
+    if (!lista.length) {
+      container.innerHTML = '<div class="empty">Nenhum resultado disponível ainda.</div>';
+      setStatus('Sem resultados');
+      return;
+    }
+
+    // Ordena do mais recente para o mais antigo
+    lista.sort((a,b) => (b.datetime || '').localeCompare(a.datetime || ''));
+
+    lista.forEach(concurso => {
+      const hora = normalizarHora(concurso.hora) || (concurso.datetime || '').substring(11,16) || '--:--';
+      const dataFmt = formatarData(concurso.datetime || concurso.data);
+
+      const block = document.createElement('div');
+      block.className = 'draw-block';
+      block.id = 'draw-' + hora.replace(':','');
+
+      let html = `<div class="draw-header">
+        <div><span class="hora">${hora}</span></div>
+        <div style="font-size:12px;color:var(--muted);">${dataFmt}</div>
+      </div>
+      <div class="numeros-grid">`;
+
+      (concurso.numeros || []).forEach((num, i) => {
+        html += `<div class="numero-card">
+          <div class="pos">${i+1}º</div>
+          <div class="num">${num}</div>
+        </div>`;
+      });
+      html += '</div>';
+      block.innerHTML = html;
+      container.appendChild(block);
+    });
+
+    setStatus(`Atualizado · ${lista.length} sorteio(s) · ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`);
+  } catch (e) {
+    setStatus('Erro ao carregar: ' + e.message, true);
+    document.getElementById('resultados').innerHTML = `<div class="empty">Erro: ${e.message}</div>`;
+  }
+}
+
+// Carrega ao abrir e atualiza automaticamente a cada 60s
+carregarResultados();
+setInterval(carregarResultados, 60000);
+</script>
+</body>
+</html>
